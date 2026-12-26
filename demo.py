@@ -28,6 +28,12 @@ actions = [
     "fair",
     "generous",
     "offended",
+    "confess",
+    "evade",
+    "wit",
+    "accuse",
+    "terms",
+    "omen",
 ]
 
 
@@ -50,6 +56,19 @@ def decisions():
         )
 
 
+def interview():
+    state = [7, 3, 0, 1, 6, 6, 1, 0, 1, 0, 1, 3]
+    for vow in (1, 2):
+        state[6] = vow
+        scores = rank([16 + 12 * j + x for j, x in enumerate(state)], 17)
+        print(
+            "promise",
+            "kept" if vow == 1 else "broken",
+            "=>",
+            actions[next(i for i in scores if i >= 11)],
+        )
+
+
 def predict(prompt):
     vocab = json.loads((root / "vocab.json").read_text())
     reverse = {v: k for k, v in vocab.items()}
@@ -68,4 +87,5 @@ if __name__ == "__main__":
     devices = lib.esr_devices()
     print("CUDA", bool(devices & 1), "ROCm", bool(devices & 2), "Inference: CPU")
     decisions()
+    interview()
     predict(parser.parse_args().prompt)

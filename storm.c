@@ -47,7 +47,7 @@ static int dot(const int8_t *a, const int8_t *b, int n) {
 static const uint8_t *dense(const uint8_t *p,float *x,int n,int rows,int take,int relu) {
     const int8_t *w=(const int8_t*)(p+4*rows);
     const uint8_t *bias=(const uint8_t*)(w+n*rows);
-    int8_t q[2048];
+    int8_t q[ESR_MAX_WIDTH];
     float peak=1e-10f;
     for(int i=0;i<n;i++) peak=fmaxf(peak,fabsf(x[i]));
     float scale=peak/127.f;
@@ -60,11 +60,15 @@ static const uint8_t *dense(const uint8_t *p,float *x,int n,int rows,int take,in
 }
 
 int esr_logits(const void *weights,size_t bytes,const uint16_t tokens[12],float *out,int count) {
-    if(!weights || !tokens || !out || bytes!=ESR_BYTES || count<1 || count>ESR_VOCAB ||
-       memcmp(weights,"ESR1",4)) return -1;
-    const uint8_t *p=(const uint8_t*)weights+4;
+    if(!weights || !tokens || !out || bytes<8 || count<1 || count>ESR_VOCAB ||
+       memcmp(weights,"ESR2",4)) return -1;
+    uint32_t h;
+    memcpy(&h,(const uint8_t*)weights+4,sizeof h);
+    if(h<16 || h>ESR_MAX_WIDTH || h%16 ||
+       bytes!=8+1280*132+h*(1536+8)+h*(h+8)+1280*(h+8)) return -1;
+    const uint8_t *p=(const uint8_t*)weights+8;
     const int8_t *e=(const int8_t*)(p+4*ESR_VOCAB);
-    float x[2048];
+    float x[ESR_MAX_WIDTH];
     for(int i=0;i<12;i++) {
         int id=tokens[i];
         if(id>=ESR_VOCAB) return -1;
@@ -72,9 +76,9 @@ int esr_logits(const void *weights,size_t bytes,const uint16_t tokens[12],float 
         for(int j=0;j<128;j++) x[i*128+j]=s*e[id*128+j];
     }
     p=(const uint8_t*)(e+128*ESR_VOCAB);
-    p=dense(p,x,1536,2048,2048,1);
-    p=dense(p,x,2048,2048,2048,1);
-    dense(p,x,2048,ESR_VOCAB,count,0);
+    p=dense(p,x,1536,h,h,1);
+    p=dense(p,x,h,h,h,1);
+    dense(p,x,h,ESR_VOCAB,count,0);
     memcpy(out,x,sizeof(float)*count);
     return 0;
 }

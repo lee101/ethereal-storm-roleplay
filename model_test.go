@@ -17,7 +17,7 @@ func TestPolicy(t *testing.T) {
 		for i := range ids {
 			ids[i] = uint16(data[i])
 		}
-		var out [11]float32
+		var out [17]float32
 		if !Logits(ids, out[:]) {
 			t.Fatal("inference")
 		}
@@ -57,5 +57,36 @@ func BenchmarkTurn(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		Decide(Context{Intent: Ask, Bond: uint8(i % 5)})
+	}
+}
+
+func TestMemoryPairs(t *testing.T) {
+	m := Memory{Trust: 3, Heard: 1, Vow: 1}
+	if React(m) != Confess {
+		t.Fatal("trusted")
+	}
+	m.Vow = 2
+	if React(m) != Accuse {
+		t.Fatal("promise")
+	}
+	m.Last = Accuse
+	if React(m) == Accuse {
+		t.Fatal("repeat")
+	}
+	m.Vow = 1
+	m.Last = Confess
+	m.Previous = Confess
+	if React(m) != Evade {
+		t.Fatal("two turn memory")
+	}
+	m.Haunt = 2
+	if React(m) != Omen {
+		t.Fatal("haunting")
+	}
+}
+func BenchmarkReaction(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		React(Memory{Move: uint8(i % 4), Trust: 2, Last: Wit})
 	}
 }
